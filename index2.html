@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Pejuang Nusantara — RPG Sejarah Islam</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+/* ════════════════════════════════════════════
+   RESET & BASE
+════════════════════════════════════════════ */
+*{margin:0;padding:0;box-sizing:border-box;image-rendering:pixelated;}
+:root{
+  --bg:#0f0f1a;
+  --sky1:#1a1a3e;--sky2:#2d1b69;
+  --ground:#2d4a1e;--ground2:#1e3414;
+  --pixel:#f8f8f8;
+  --gold:#ffd700;--gold2:#ffaa00;
+  --hp-green:#00e000;--hp-red:#e00000;
+  --hp-yellow:#e0e000;
+  --dialog-bg:#000814;--dialog-border:#6060ff;
+  --hero:#4a90e2;--hero2:#2255aa;
+  --boss:#c0392b;--boss2:#7b241c;
+  --dmg:#ff4444;--heal:#44ff88;
+  --font:'Press Start 2P',monospace;
+}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--bg);}
+body{font-family:var(--font);color:var(--pixel);cursor:default;user-select:none;}
+
+/* ════════════════════════════════════════════
+   PIXEL CANVAS / GAME CONTAINER
+════════════════════════════════════════════ */
+#game{
+  width:100%;max-width:640px;
+  margin:0 auto;
+  height:100vh;max-height:640px;
+  position:relative;overflow:hidden;
+  display:flex;flex-direction:column;
+  border-left:4px solid #333;border-right:4px solid #333;
+  box-shadow:0 0 60px rgba(100,60,255,.4);
+}
+/* center vertically on desktop */
+@media(min-height:641px){
+  body{display:flex;align-items:center;justify-content:center;}
+  #game{border:4px solid #333;border-radius:4px;}
+}
+
+/* ════════════════════════════════════════════
+   SCROLLING SKY BACKGROUND
+════════════════════════════════════════════ */
+#bg{
+  position:absolute;inset:0;
+  background:linear-gradient(180deg,#0a0a2e 0%,#1a1a5e 45%,#2d4a1e 45%,#1e3414 55%,#0d1f08 100%);
+  z-index:0;
+}
+/* Stars */
+#stars-layer{position:absolute;top:0;left:0;right:0;height:44%;z-index:1;overflow:hidden;}
+.star-px{position:absolute;background:#fff;animation:starTwinkle var(--d) ease-in-out infinite;}
+@keyframes starTwinkle{0%,100%{opacity:.2}50%{opacity:1}}
+
+/* Scrolling clouds */
+#clouds{position:absolute;top:8%;left:0;width:200%;height:30%;z-index:2;animation:scrollCloud 25s linear infinite;}
+@keyframes scrollCloud{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.cloud{position:absolute;background:#3a3a7a;box-shadow:8px 0 0 #3a3a7a,-8px 0 0 #3a3a7a,0 -8px 0 #3a3a7a,0 8px 0 #3a3a7a,16px 0 0 #2a2a6a,-16px 0 0 #2a2a6a;}
+/* pixel moon */
+#moon{position:absolute;top:8%;right:15%;width:32px;height:32px;background:#ffe080;z-index:3;
+  box-shadow:4px 0 0 #ffe080,8px 0 0 #ffe080,0 4px 0 #ffe080,0 8px 0 #ffe080,
+  4px 4px 0 #ffe080,8px 4px 0 #ffe080,4px 8px 0 #ffe080,
+  -4px 4px 0 #ccb040,-4px 8px 0 #ccb040;
+  animation:moonGlow 3s ease-in-out infinite;}
+@keyframes moonGlow{0%,100%{box-shadow:0 0 12px #ffe08088,4px 0 0 #ffe080,8px 0 0 #ffe080,0 4px 0 #ffe080,0 8px 0 #ffe080,4px 4px 0 #ffe080,8px 4px 0 #ffe080,4px 8px 0 #ffe080,-4px 4px 0 #ccb040,-4px 8px 0 #ccb040}50%{box-shadow:0 0 28px #ffe080cc,4px 0 0 #ffe080,8px 0 0 #ffe080,0 4px 0 #ffe080,0 8px 0 #ffe080,4px 4px 0 #ffe080,8px 4px 0 #ffe080,4px 8px 0 #ffe080,-4px 4px 0 #ccb040,-4px 8px 0 #ccb040}}
+
+/* Ground tiles */
+#ground-row{position:absolute;bottom:0;left:0;right:0;height:28%;z-index:3;
+  background:repeating-linear-gradient(90deg,#2d4a1e 0px,#2d4a1e 31px,#264018 32px,#264018 64px);
+  border-top:4px solid #5a8a30;}
+#ground-detail{position:absolute;top:0;left:0;right:0;height:8px;
+  background:repeating-linear-gradient(90deg,#5a8a30 0px,#5a8a30 15px,#3d6020 16px,#3d6020 32px);}
+
+/* ════════════════════════════════════════════
+   SCREENS
+════════════════════════════════════════════ */
+.screen{position:absolute;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;}
+.screen.active{display:flex;}
+
+/* ════════════════════════════════════════════
+   TITLE SCREEN
+════════════════════════════════════════════ */
+#title-screen{background:linear-gradient(180deg,#000814 0%,#0a0a3e 100%);}
+.title-logo{text-align:center;margin-bottom:24px;}
+.title-main{font-size:clamp(10px,3.5vw,18px);color:var(--gold);line-height:1.8;
+  text-shadow:3px 3px 0 #7b5c00,0 0 20px #ffd70088;
+  animation:titlePulse 2s ease-in-out infinite;}
+@keyframes titlePulse{0%,100%{text-shadow:3px 3px 0 #7b5c00,0 0 10px #ffd70044}50%{text-shadow:3px 3px 0 #7b5c00,0 0 30px #ffd700aa}}
+.title-sub{font-size:clamp(7px,2vw,9px);color:#8888ff;margin-top:12px;letter-spacing:2px;}
+.title-hero-sprite{margin:16px auto;display:block;}
+.press-start{font-size:clamp(7px,2vw,9px);color:#fff;animation:blink 1s step-end infinite;margin-top:20px;}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+.title-credits{position:absolute;bottom:12px;font-size:6px;color:#444;letter-spacing:1px;}
+
+/* ════════════════════════════════════════════
+   BATTLE SCENE LAYOUT
+════════════════════════════════════════════ */
+#battle-screen{background:transparent;z-index:10;justify-content:flex-start;}
+
+/* HP bars area */
+#hud{
+  position:relative;z-index:20;width:100%;
+  padding:8px 10px 6px;
+  background:rgba(0,0,0,.75);
+  border-bottom:3px solid #333;
+  display:flex;justify-content:space-between;align-items:flex-start;
+  flex-shrink:0;
+}
+.fighter-hud{width:48%;}
+.hud-name{font-size:6px;color:var(--gold);margin-bottom:5px;letter-spacing:1px;
+  display:flex;align-items:center;gap:5px;}
+.hud-name .lv{font-size:5px;color:#aaa;}
+.hp-track{width:100%;height:8px;background:#330000;border:2px solid #666;position:relative;}
+.hp-fill{height:100%;transition:width .4s ease;background:var(--hp-green);}
+.hp-fill.yellow{background:var(--hp-yellow);}
+.hp-fill.red{background:var(--hp-red);}
+.hp-text{font-size:6px;color:#ccc;margin-top:3px;}
+.mp-track{width:100%;height:5px;background:#001133;border:2px solid #444;margin-top:3px;}
+.mp-fill{height:100%;background:#4466ff;transition:width .4s ease;}
+
+/* Score badge */
+#score-badge{position:absolute;left:50%;top:8px;transform:translateX(-50%);
+  font-size:7px;color:#fff;background:#111;border:2px solid var(--gold);
+  padding:4px 8px;text-align:center;white-space:nowrap;}
+
+/* ────── BATTLE ARENA ────── */
+#arena{
+  flex:1;position:relative;z-index:10;
+  display:flex;align-items:flex-end;justify-content:space-between;
+  padding:0 24px 0;overflow:hidden;
+}
+
+/* ────── SPRITES (CSS Pixel Art) ────── */
+.sprite-container{display:flex;flex-direction:column;align-items:center;position:relative;}
+
+/* HERO — Ulama/Pejuang Nusantara */
+#hero-sprite{
+  position:relative;
+  width:64px;height:96px;
+  margin-bottom:8px;
+  animation:heroIdle 0.6s steps(2) infinite;
+  flex-shrink:0;
+}
+@keyframes heroIdle{0%{transform:translateY(0)}50%{transform:translateY(-4px)}100%{transform:translateY(0)}}
+#hero-sprite.attacking{animation:heroAttack .5s steps(3) forwards;}
+@keyframes heroAttack{
+  0%{transform:translateX(0) scaleX(1)}
+  40%{transform:translateX(80px) scaleX(1.2)}
+  70%{transform:translateX(60px) scaleX(1)}
+  100%{transform:translateX(0) scaleX(1)}
+}
+#hero-sprite.hurt{animation:heroHurt .4s steps(2) forwards;}
+@keyframes heroHurt{
+  0%{transform:translateX(0);filter:brightness(1)}
+  30%{transform:translateX(-10px);filter:brightness(3) sepia(1) hue-rotate(-20deg)}
+  60%{transform:translateX(5px);filter:brightness(1)}
+  100%{transform:translateX(0);filter:brightness(1)}
+}
+/* Pixel art hero via box-shadow grid */
+.px-hero-body{position:absolute;inset:0;}
+
+/* BOSS — Penjajah VOC */
+#boss-sprite{
+  position:relative;
+  width:80px;height:112px;
+  margin-bottom:8px;
+  animation:bossIdle .8s steps(2) infinite;
+  transform:scaleX(-1);
+  flex-shrink:0;
+}
+@keyframes bossIdle{0%{transform:scaleX(-1) translateY(0)}50%{transform:scaleX(-1) translateY(-5px)}100%{transform:scaleX(-1) translateY(0)}}
+#boss-sprite.attacking{animation:bossAttack .5s steps(3) forwards;}
+@keyframes bossAttack{
+  0%{transform:scaleX(-1) translateX(0)}
+  40%{transform:scaleX(-1) translateX(-80px)}
+  70%{transform:scaleX(-1) translateX(-50px)}
+  100%{transform:scaleX(-1) translateX(0)}
+}
+#boss-sprite.hurt{animation:bossHurt .4s steps(2) forwards;}
+@keyframes bossHurt{
+  0%{transform:scaleX(-1) translateX(0);filter:brightness(1)}
+  30%{transform:scaleX(-1) translateX(15px);filter:brightness(4) sepia(1) hue-rotate(200deg)}
+  100%{transform:scaleX(-1) translateX(0);filter:brightness(1)}
+}
+/* boss death */
+#boss-sprite.dying{animation:bossDie .8s steps(4) forwards;}
+@keyframes bossDie{
+  0%{transform:scaleX(-1) translateY(0) rotate(0deg);opacity:1}
+  50%{transform:scaleX(-1) translateY(-20px) rotate(-15deg);opacity:.7}
+  100%{transform:scaleX(-1) translateY(40px) rotate(-45deg);opacity:0}
+}
+
+/* Sprite name tags */
+.sprite-nametag{
+  font-size:6px;color:#fff;background:rgba(0,0,0,.7);
+  border:1px solid #555;padding:2px 6px;margin-bottom:4px;
+  text-align:center;white-space:nowrap;
+}
+.sprite-nametag.enemy{color:#ff8888;}
+.sprite-nametag.hero{color:#88aaff;}
+
+/* DAMAGE NUMBERS */
+.dmg-number{
+  position:absolute;
+  font-size:14px;color:#ff4444;
+  text-shadow:2px 2px 0 #800,0 0 10px #ff0000;
+  animation:dmgFloat 1s ease forwards;
+  pointer-events:none;z-index:99;font-family:var(--font);
+  white-space:nowrap;
+}
+.dmg-number.heal{color:#44ff88;text-shadow:2px 2px 0 #008040;}
+.dmg-number.miss{color:#ffff44;font-size:10px;}
+@keyframes dmgFloat{
+  0%{transform:translateY(0) scale(.8);opacity:1}
+  50%{transform:translateY(-40px) scale(1.2);opacity:1}
+  100%{transform:translateY(-70px) scale(.9);opacity:0}
+}
+
+/* Screen shake */
+@keyframes screenShake{
+  0%,100%{transform:translate(0,0)}
+  20%{transform:translate(-4px,2px)}
+  40%{transform:translate(4px,-2px)}
+  60%{transform:translate(-3px,3px)}
+  80%{transform:translate(3px,-1px)}
+}
+#game.shake{animation:screenShake .35s ease;}
+
+/* Attack effect flash */
+#atk-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:80;}
+@keyframes flashAnim{0%{opacity:.6}100%{opacity:0}}
+
+/* Hit particles */
+.hit-particle{
+  position:absolute;width:6px;height:6px;
+  background:var(--gold);
+  animation:particleFly var(--pd) ease forwards;
+  pointer-events:none;z-index:90;
+}
+@keyframes particleFly{
+  0%{transform:translate(0,0) scale(1);opacity:1}
+  100%{transform:translate(var(--px),var(--py)) scale(0);opacity:0}
+}
+
+/* ────── DIALOG BOX ────── */
+#dialog-area{
+  flex-shrink:0;
+  width:100%;min-height:80px;
+  background:var(--dialog-bg);
+  border-top:4px solid var(--dialog-border);
+  border-bottom:2px solid #2233aa;
+  padding:10px 14px 8px;
+  position:relative;z-index:20;
+}
+#dialog-text{font-size:clamp(6px,1.8vw,8px);color:#fff;line-height:1.9;min-height:32px;}
+#dialog-arrow{position:absolute;bottom:8px;right:12px;color:var(--dialog-border);font-size:8px;animation:blink 0.7s step-end infinite;}
+
+/* ────── ACTION MENU ────── */
+#action-menu{
+  flex-shrink:0;width:100%;
+  background:rgba(0,0,8,.9);
+  border-top:3px solid #333;
+  padding:8px 10px;
+  display:flex;gap:8px;flex-wrap:wrap;
+  z-index:20;
+}
+.action-btn{
+  font-family:var(--font);font-size:clamp(6px,1.8vw,8px);
+  background:#111;color:var(--pixel);
+  border:3px solid #555;padding:8px 10px;
+  cursor:pointer;transition:all .1s;
+  flex:1;min-width:80px;text-align:center;
+}
+.action-btn:hover,.action-btn:focus{background:#2233aa;border-color:var(--gold);color:var(--gold);outline:none;}
+.action-btn:active{transform:scale(.96);}
+.action-btn:disabled{opacity:.4;cursor:default;}
+.action-btn.selected{background:#2233aa;border-color:#fff;color:#fff;}
+
+/* ────── QUIZ PANEL ────── */
+#quiz-panel{
+  position:absolute;inset:0;z-index:60;
+  background:rgba(0,0,10,.92);
+  display:none;flex-direction:column;
+  padding:10px;
+  overflow-y:auto;
+}
+#quiz-panel.active{display:flex;}
+.quiz-header{font-size:7px;color:var(--gold);margin-bottom:8px;letter-spacing:1px;
+  border-bottom:2px solid #333;padding-bottom:6px;display:flex;justify-content:space-between;}
+.quiz-category{font-size:6px;color:#8888ff;margin-bottom:6px;letter-spacing:1px;}
+#quiz-question{font-size:clamp(7px,2vw,9px);color:#fff;line-height:1.8;margin-bottom:12px;}
+.quiz-answers{display:flex;flex-direction:column;gap:7px;}
+.quiz-ans-btn{
+  font-family:var(--font);font-size:clamp(6px,1.7vw,8px);
+  background:#0a0a1e;color:#ccc;
+  border:2px solid #3a3a6a;padding:9px 10px;
+  cursor:pointer;text-align:left;line-height:1.6;
+  transition:all .12s;
+}
+.quiz-ans-btn:hover:not(:disabled){background:#1a1a4e;border-color:var(--gold);color:var(--gold);}
+.quiz-ans-btn.correct{background:#003800;border-color:#00cc00;color:#00ff88!important;}
+.quiz-ans-btn.wrong{background:#380000;border-color:#cc0000;color:#ff4444!important;}
+.quiz-ans-btn.reveal{background:#002800;border-color:#008800;color:#00cc66!important;}
+.quiz-timer-bar{width:100%;height:6px;background:#1a0000;border:2px solid #440000;margin-bottom:10px;}
+.quiz-timer-fill{height:100%;background:#ff4444;transition:width .25s linear;}
+.quiz-explanation{font-size:6px;color:#aaa;line-height:1.8;margin-top:10px;
+  padding:8px;background:#050510;border:1px solid #333;display:none;}
+.quiz-explanation.show{display:block;}
+
+/* ────── SKILL SELECT ────── */
+.skill-label{font-size:6px;color:#8888ff;margin-bottom:4px;}
+.skill-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.skill-btn{
+  font-family:var(--font);font-size:6px;
+  background:#0a0a1e;color:#aaa;
+  border:2px solid #333;padding:7px 8px;
+  cursor:pointer;text-align:center;transition:all .12s;
+}
+.skill-btn:hover{background:#1a1a4e;border-color:#8888ff;color:#fff;}
+.skill-btn .sk-name{color:#fff;font-size:7px;display:block;margin-bottom:3px;}
+.skill-btn .sk-dmg{color:#ff8844;}
+.skill-btn .sk-mp{color:#4488ff;}
+
+/* ════════════════════════════════════════════
+   END SCREENS
+════════════════════════════════════════════ */
+#victory-screen,#defeat-screen{
+  background:rgba(0,0,0,.95);
+  flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:20px;
+}
+.end-title{font-size:clamp(12px,4vw,20px);margin-bottom:16px;line-height:1.6;}
+.victory-title{color:var(--gold);text-shadow:3px 3px 0 #7b5c00,0 0 30px #ffd700;}
+.defeat-title{color:#ff4444;text-shadow:3px 3px 0 #800000;}
+.end-stats{font-size:7px;color:#ccc;line-height:2.2;margin-bottom:20px;text-align:left;
+  background:#0a0a1e;border:2px solid #333;padding:12px 16px;}
+.end-stats span{color:var(--gold);}
+.end-btn{font-family:var(--font);font-size:8px;background:#111;color:var(--gold);
+  border:3px solid var(--gold);padding:10px 20px;cursor:pointer;margin:6px;
+  transition:all .15s;}
+.end-btn:hover{background:var(--gold);color:#000;}
+
+/* ════════════════════════════════════════════
+   PIXEL ART SPRITES (CSS box-shadow technique)
+════════════════════════════════════════════ */
+/* Each pixel = 4px, drawn via box-shadow */
+.px{display:block;width:4px;height:4px;position:absolute;}
+
+/* ─── STATUS EFFECTS ─── */
+.status-icon{font-size:8px;position:absolute;top:-20px;animation:statusFloat 1.5s ease-in-out infinite;}
+@keyframes statusFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+</style>
+</head>
+<body>
+<div id="game">
+
+  <!-- BG layers -->
+  <div id="bg"></div>
+  <div id="stars-layer"></div>
+  <div id="moon"></div>
+  <div id="clouds">
+    <div class="cloud" style="width:48px;height:16px;top:20%;left:5%;"></div>
+    <div class="cloud" style="width:64px;height:20px;top:35%;left:18%;"></div>
+    <div class="cloud" style="width:40px;height:14px;top:15%;left:30%;"></div>
+    <div class="cloud" style="width:56px;height:18px;top:28%;left:45%;"></div>
+    <div class="cloud" style="width:48px;height:16px;top:20%;left:55%;"></div>
+    <div class="cloud" style="width:64px;height:20px;top:35%;left:68%;"></div>
+    <div class="cloud" style="width:40px;height:14px;top:15%;left:80%;"></div>
+    <div class="cloud" style="width:56px;height:18px;top:28%;left:92%;"></div>
+  </div>
+  <div id="ground-row"><div id="ground-detail"></div></div>
+
+  <!-- TITLE SCREEN -->
+  <div class="screen active" id="title-screen">
+    <div class="title-logo">
+      <div class="title-main">☽ PEJUANG NUSANTARA ☽<br><span style="font-size:.65em;color:#aaaaff">— QUIZ SEJARAH ISLAM —</span></div>
+    </div>
+    <canvas id="title-canvas" width="128" height="96" style="display:block;margin:0 auto;image-rendering:pixelated;width:192px;height:144px;"></canvas>
+    <div class="title-sub">SUMATERA · ABAD XIII–XIX</div>
+    <div class="press-start" id="press-start-text">▶ TEKAN UNTUK MULAI ◀</div>
+    <div style="font-size:6px;color:#555;margin-top:12px;">PILIH TINGKAT SEBELUM MULAI:</div>
+    <div style="display:flex;gap:8px;margin-top:8px;justify-content:center;">
+      <button class="action-btn" id="lvl-easy" style="flex:none;font-size:6px;" onclick="selectLevel('mudah',this)">🌙MUDAH</button>
+      <button class="action-btn selected" id="lvl-med" style="flex:none;font-size:6px;" onclick="selectLevel('sedang',this)">⭐SEDANG</button>
+      <button class="action-btn" id="lvl-hard" style="flex:none;font-size:6px;" onclick="selectLevel('sulit',this)">🔥SULIT</button>
+    </div>
+    <div class="title-credits">© 2024 SEJARAH NUSANTARA QUEST · 8-BIT EDITION</div>
+  </div>
+
+  <!-- BATTLE SCREEN -->
+  <div class="screen" id="battle-screen">
+    <!-- HUD -->
+    <div id="hud">
+      <div class="fighter-hud" id="hero-hud">
+        <div class="hud-name">🧕 PAHLAWAN <span class="lv" id="hero-lv">LV.1</span></div>
+        <div class="hp-track"><div class="hp-fill" id="hero-hp-fill" style="width:100%"></div></div>
+        <div class="hp-text">HP: <span id="hero-hp-text">100</span>/<span id="hero-hp-max">100</span></div>
+        <div class="mp-track"><div class="mp-fill" id="hero-mp-fill" style="width:100%"></div></div>
+      </div>
+      <div id="score-badge">✦ <span id="score-val">0</span> PTS</div>
+      <div class="fighter-hud" id="boss-hud" style="text-align:right;">
+        <div class="hud-name" style="justify-content:flex-end;">KOMPENI <span class="lv">BOSS</span> 🔴</div>
+        <div class="hp-track"><div class="hp-fill" id="boss-hp-fill" style="width:100%;background:#c0392b;"></div></div>
+        <div class="hp-text" style="text-align:right;">HP: <span id="boss-hp-text">300</span>/<span id="boss-hp-max">300</span></div>
+        <div class="mp-track" style="background:#1a0000;"><div class="mp-fill" id="boss-mp-fill" style="width:75%;background:#aa2222;"></div></div>
+      </div>
+    </div>
+
+    <!-- ARENA -->
+    <div id="arena">
+      <div class="sprite-container" id="hero-container">
+        <div class="sprite-nametag hero">AL-GHAZI</div>
+        <canvas id="hero-canvas" width="64" height="96" style="image-rendering:pixelated;width:64px;height:96px;" id="hero-sprite"></canvas>
+      </div>
+      <div class="sprite-container" id="boss-container">
+        <div class="sprite-nametag enemy">VOC JENDRAL</div>
+        <canvas id="boss-canvas" width="80" height="112" style="image-rendering:pixelated;width:80px;height:112px;" id="boss-sprite"></canvas>
+      </div>
+    </div>
+
+    <!-- DIALOG -->
+    <div id="dialog-area">
+      <div id="dialog-text">Pertempuran dimulai! Gunakan ilmu pengetahuan untuk mengalahkan penjajah!</div>
+      <div id="dialog-arrow">▼</div>
+    </div>
+
+    <!-- ACTION MENU -->
+    <div id="action-menu">
+      <button class="action-btn" id="btn-attack" onclick="startAttack()">⚔ SERANG</button>
+      <button class="action-btn" id="btn-skill" onclick="openSkillMenu()">✨ JURUS</button>
+      <button class="action-btn" id="btn-item" onclick="useItem()">🧴 ITEM</button>
+      <button class="action-btn" id="btn-guard" onclick="doGuard()">🛡 TAHAN</button>
+    </div>
+
+    <!-- QUIZ PANEL (overlay) -->
+    <div id="quiz-panel">
+      <div class="quiz-header">
+        <span>⚔ SOAL KUIS — JAWAB UNTUK MENYERANG!</span>
+        <span id="quiz-q-num">1/10</span>
+      </div>
+      <div class="quiz-timer-bar"><div class="quiz-timer-fill" id="quiz-timer-fill" style="width:100%"></div></div>
+      <div class="quiz-category" id="quiz-cat"></div>
+      <div id="quiz-question"></div>
+
+<script>
+// ======================
+// DATA SOAL
+// ======================
+
+const questions = [
+{
+category:"Samudra Pasai",
+question:"Siapakah pendiri Kerajaan Samudra Pasai?",
+answers:["Sultan Malik al-Saleh","Iskandar Muda","Sultan Agung","Fatahillah"],
+correct:0,
+explanation:"Sultan Malik al-Saleh dikenal sebagai pendiri Samudra Pasai."
+},
+{
+category:"Samudra Pasai",
+question:"Kerajaan Islam pertama yang berkembang pesat di Nusantara adalah...",
+answers:["Aceh","Demak","Samudra Pasai","Banten"],
+correct:2,
+explanation:"Samudra Pasai dikenal sebagai kerajaan Islam awal yang berkembang di Nusantara."
+},
+{
+category:"Aceh Darussalam",
+question:"Aceh mencapai puncak kejayaan pada masa pemerintahan...",
+answers:["Malik al-Saleh","Iskandar Muda","Zainal Abidin","Sultan Hasanuddin"],
+correct:1,
+explanation:"Iskandar Muda membawa Aceh ke masa kejayaan."
+},
+{
+category:"Aceh Darussalam",
+question:"Ibu kota Kesultanan Aceh terletak di...",
+answers:["Banda Aceh","Medan","Padang","Pekanbaru"],
+correct:0,
+explanation:"Pusat pemerintahan Aceh berada di Banda Aceh."
+},
+{
+category:"Perlak",
+question:"Kerajaan Perlak berada di wilayah...",
+answers:["Sumatera Utara","Aceh Timur","Jambi","Riau"],
+correct:1,
+explanation:"Perlak terletak di wilayah Aceh Timur."
+},
+{
+category:"Perdagangan",
+question:"Faktor utama berkembangnya kerajaan Islam di Sumatera adalah...",
+answers:["Pertanian","Perdagangan internasional","Perburuan","Pertambangan"],
+correct:1,
+explanation:"Jalur perdagangan internasional membuat kerajaan Islam berkembang pesat."
+},
+{
+category:"Tokoh",
+question:"Julukan Iskandar Muda adalah...",
+answers:["Sultan Besar Aceh","Harimau Sumatera","Raja Laut","Penguasa Selat"],
+correct:0,
+explanation:"Ia dikenal sebagai salah satu sultan terbesar Aceh."
+},
+{
+category:"Siak",
+question:"Kesultanan Siak Sri Indrapura berada di provinsi modern...",
+answers:["Sumatera Barat","Riau","Jambi","Aceh"],
+correct:1,
+explanation:"Pusat Kesultanan Siak berada di wilayah Riau."
+},
+{
+category:"Aceh",
+question:"Aceh terkenal sebagai penghasil...",
+answers:["Besi","Rempah-rempah","Batu bara","Garam"],
+correct:1,
+explanation:"Rempah-rempah menjadi komoditas penting Aceh."
+},
+{
+category:"Islamisasi",
+question:"Penyebaran Islam di Sumatera banyak dilakukan melalui...",
+answers:["Perdagangan","Perang","Kolonisasi","Migrasi paksa"],
+correct:0,
+explanation:"Pedagang Muslim memiliki peran penting dalam penyebaran Islam."
+}
+];
+
+// ======================
+// GAME STATE
+// ======================
+
+let heroHP = 100;
+let heroMaxHP = 100;
+
+let bossHP = 300;
+let bossMaxHP = 300;
+
+let heroMP = 100;
+let score = 0;
+
+let currentQuestion = null;
+
+// ======================
+// START GAME
+// ======================
+
+document.addEventListener("click", function startGameOnce(){
+
+const title = document.getElementById("title-screen");
+const battle = document.getElementById("battle-screen");
+
+if(title.classList.contains("active")){
+title.classList.remove("active");
+battle.classList.add("active");
+
+setDialog("Musuh VOC datang! Gunakan pengetahuan sejarah Islam untuk menang!");
+}
+
+document.removeEventListener("click", startGameOnce);
+
+});
+
+// ======================
+// DIALOG
+// ======================
+
+function setDialog(text){
+const el = document.getElementById("dialog-text");
+if(el) el.textContent = text;
+}
+
+// ======================
+// UPDATE BAR
+// ======================
+
+function updateBars(){
+
+document.getElementById("hero-hp-text").textContent = heroHP;
+document.getElementById("boss-hp-text").textContent = bossHP;
+
+document.getElementById("hero-hp-fill").style.width =
+(heroHP/heroMaxHP*100)+"%";
+
+document.getElementById("boss-hp-fill").style.width =
+(bossHP/bossMaxHP*100)+"%";
+
+document.getElementById("hero-mp-fill").style.width =
+heroMP+"%";
+
+document.getElementById("score-val").textContent = score;
+
+}
+
+// ======================
+// ATTACK
+// ======================
+
+function startAttack(){
+
+if(heroHP<=0 || bossHP<=0) return;
+
+showQuestion();
+
+}
+
+// ======================
+// SHOW QUIZ
+// ======================
+
+function showQuestion(){
+
+const panel = document.getElementById("quiz-panel");
+
+let q = questions[Math.floor(Math.random()*questions.length)];
+
+currentQuestion = q;
+
+panel.classList.add("active");
+
+document.getElementById("quiz-cat").textContent =
+"Kategori: " + q.category;
+
+document.getElementById("quiz-question").textContent =
+q.question;
+
+let old = document.getElementById("answers-box");
+if(old) old.remove();
+
+const answersBox = document.createElement("div");
+answersBox.id = "answers-box";
+answersBox.className = "quiz-answers";
+
+q.answers.forEach((ans,index)=>{
+
+const btn = document.createElement("button");
+
+btn.className = "quiz-ans-btn";
+btn.textContent = ans;
+
+btn.onclick = ()=>answerQuestion(index);
+
+answersBox.appendChild(btn);
+
+});
+
+document.getElementById("quiz-question")
+.after(answersBox);
+
+}
+
+// ======================
+// ANSWER
+// ======================
+
+function answerQuestion(choice){
+
+const panel = document.getElementById("quiz-panel");
+
+if(choice === currentQuestion.correct){
+
+let dmg = 25 + Math.floor(Math.random()*15);
+
+bossHP -= dmg;
+if(bossHP < 0) bossHP = 0;
+
+score += 10;
+
+setDialog(
+"Benar! Kamu memberi " +
+dmg +
+" damage kepada VOC."
+);
+
+}else{
+
+let dmg = 15 + Math.floor(Math.random()*10);
+
+heroHP -= dmg;
+if(heroHP < 0) heroHP = 0;
+
+setDialog(
+"Salah! VOC menyerang balik dan memberi " +
+dmg +
+" damage."
+);
+
+}
+
+updateBars();
+
+panel.classList.remove("active");
+
+setTimeout(checkBattle,600);
+
+}
+
+// ======================
+// SKILL
+// ======================
+
+function openSkillMenu(){
+
+if(heroMP < 20){
+setDialog("MP tidak cukup!");
+return;
+}
+
+heroMP -= 20;
+
+let dmg = 50;
+
+bossHP -= dmg;
+
+if(bossHP < 0) bossHP = 0;
+
+setDialog(
+"Jurus Ulama Nusantara! Damage " +
+dmg
+);
+
+updateBars();
+
+checkBattle();
+
+}
+
+// ======================
+// ITEM
+// ======================
+
+function useItem(){
+
+let heal = 30;
+
+heroHP += heal;
+
+if(heroHP > heroMaxHP)
+heroHP = heroMaxHP;
+
+setDialog(
+"Kamu menggunakan ramuan. HP +" +
+heal
+);
+
+updateBars();
+
+}
+
+// ======================
+// GUARD
+// ======================
+
+function doGuard(){
+
+setDialog(
+"Kamu bersiap menghadapi serangan berikutnya."
+);
+
+}
+
+// ======================
+// CHECK WIN LOSE
+// ======================
+
+function checkBattle(){
+
+if(bossHP <= 0){
+
+alert(
+"VICTORY!\n\nVOC berhasil dikalahkan!\nSkor: " +
+score
+);
+
+location.reload();
+
+return;
+}
+
+if(heroHP <= 0){
+
+alert(
+"GAME OVER\n\nPahlawan gugur."
+);
+
+location.reload();
+
+}
+
+}
+
+// ======================
+
+updateBars();
+
+</script>
